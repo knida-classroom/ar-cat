@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AR ชิ้นแรกของฉัน · 0214381</title>
+  <!-- ห้ามแก้ 2 บรรทัดนี้: A-Frame 1.6.0 และ AR.js 3.4.8 (ระบุเวอร์ชันไว้ไม่ให้เว็บพังเมื่อมีเวอร์ชันใหม่) -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.8/aframe/build/aframe-ar.js"></script>
+</head>
+<body style="margin: 0; overflow: hidden;">
+  <aside style="position:fixed; top:12px; left:12px; right:12px; z-index:10; padding:12px;
+                border-radius:12px; background:#182439; color:white; font:1rem system-ui">
+    <p id="status" role="status" style="margin:0 0 8px">อนุญาตกล้อง แล้วส่องมาร์กเกอร์ Hiro</p>
+    <button id="change-color" type="button" disabled>เปลี่ยนสีกล่อง</button>
+  </aside>
+  <a-scene embedded arjs="sourceType: webcam; cameraParametersUrl: data/camera_para.dat; debugUIEnabled: false;" vr-mode-ui="enabled: false">
+
+    <!-- ไฟล์ในโฟลเดอร์ data คือข้อมูลกล้องและลายมาร์กเกอร์ Hiro ห้ามลบ -->
+    <!-- ทุกอย่างที่อยู่ใน a-marker จะปรากฏบนมาร์กเกอร์ Hiro · หน่วยคือ "ความกว้างของมาร์กเกอร์" -->
+    <a-marker id="marker" type="pattern" url="data/patt.hiro">
+
+      <!-- ① แก้ได้: เปลี่ยน color เป็นสีอื่น เช่น #1F6FC4 หรือ tomato -->
+      <!-- ② แก้ได้: เปลี่ยน a-box เป็น a-sphere หรือ a-cylinder (แก้ทั้งแท็กเปิดและแท็กปิด) -->
+      <a-box id="object" position="0 0.5 0" color="#5A3EBD"
+             animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear"></a-box>
+
+      <!-- ③ แก้ได้: เปลี่ยนข้อความเป็นชื่อเล่นของตัวเอง (ใช้ภาษาอังกฤษ เพราะ a-text แสดงภาษาไทยไม่ได้) -->
+      <a-text value="Hello AR" position="0 1.4 0" align="center" color="#2A1B5C" width="4"></a-text>
+
+      <!-- ④ ท้าทาย: เพิ่มวัตถุชิ้นที่สองตรงนี้ เช่น <a-sphere position="1 0.3 0" radius="0.3" color="orange"></a-sphere> -->
+
+    </a-marker>
+
+    <a-entity camera></a-entity>
+  </a-scene>
+  <script>
+    const marker = document.querySelector('#marker');
+    const object = document.querySelector('#object');
+    const button = document.querySelector('#change-color');
+    const status = document.querySelector('#status');
+    const originalColor = object.getAttribute('color');
+    const activeColor = '#FFB547';
+    let active = false;
+
+    marker.addEventListener('markerFound', () => {
+      button.disabled = false;
+      status.textContent = 'พบ Hiro แล้ว · ลองกดเปลี่ยนสี';
+    });
+    marker.addEventListener('markerLost', () => {
+      button.disabled = true;
+      status.textContent = 'ไม่เห็น Hiro · ส่องใหม่เพื่อเล่นต่อ';
+    });
+    button.addEventListener('click', () => {
+      active = !active;
+      object.setAttribute('color', active ? activeColor : originalColor);
+      status.textContent = active ? 'เปิดสีพิเศษแล้ว' : 'กลับเป็นสีเดิมแล้ว';
+    });
+    window.addEventListener('camera-error', () => {
+      status.textContent = 'เปิดกล้องไม่ได้ · ตรวจสิทธิ์กล้องและเปิดผ่าน HTTPS';
+    });
+  </script>
+</body>
+</html>

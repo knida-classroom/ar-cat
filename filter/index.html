@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ฟิลเตอร์หน้าของฉัน · 0214381 Lab03</title>
+  <!-- ห้ามแก้ 2 บรรทัดนี้: A-Frame 1.5.0 และ MindAR 1.2.5 (Face Tracking) -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-face-aframe.prod.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    a-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* ⑤ ฟิลเตอร์สี (Color filter) ทำงานกับ "ภาพจากกล้อง" เท่านั้น ไม่กระทบสติกเกอร์ 3D */
+    video { filter: var(--color-filter, none); }
+
+    .bar { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 10;
+           display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 8px; }
+    .bar button { border: 0; border-radius: 999px; padding: 10px 14px; font-size: 15px;
+                  background: rgba(255,255,255,.88); color: #2A1B5C; }
+    .bar button.on { background: #5A3EBD; color: #fff; }
+  </style>
+</head>
+<body>
+  <a-scene mindar-face embedded color-space="sRGB"
+           renderer="colorManagement: true, physicallyCorrectLights"
+           vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+
+    <!-- รูปสติกเกอร์อยู่ในโฟลเดอร์ assets · เปลี่ยนเป็นรูปของตัวเองได้ (PNG พื้นหลังโปร่งใส) -->
+    <a-assets>
+      <img id="glasses"  src="assets/glasses.png">
+      <img id="hat"      src="assets/hat.png">
+      <img id="mustache" src="assets/mustache.png">
+      <img id="blush"    src="assets/blush.png">
+    </a-assets>
+
+    <a-camera active="false" position="0 0 0"></a-camera>
+
+    <!-- anchorIndex = จุดบนใบหน้าที่ระบบติดตาม (มีทั้งหมด 468 จุด)
+         168 = ระหว่างคิ้ว/สันจมูก · 10 = กลางหน้าผาก · 164 = เหนือริมฝีปากบน · 50 = แก้มซ้าย · 280 = แก้มขวา
+         หน่วยของ position/width ประมาณ "ความกว้างใบหน้า = 1" -->
+
+    <!-- ① แก้ได้: แว่นตา ลองปรับ width และ position ให้พอดีกับตา (y บวก = ขึ้น, z บวก = ยื่นออกจากหน้า) -->
+    <a-entity mindar-face-target="anchorIndex: 168">
+      <a-image class="face-accessory" src="#glasses" width="1" height="0.4" position="0 0 0.05"
+               transparent="true"></a-image>
+    </a-entity>
+
+    <!-- ตัวอย่างวัตถุ 3D ที่ยึดกับหน้าผาก ลองแก้สีหรือเปลี่ยนทรง -->
+    <a-entity mindar-face-target="anchorIndex: 10">
+      <a-octahedron id="demo-gem" class="face-accessory" visible="false" radius="0.08" position="0 0.07 0.08"
+                    material="shader: flat; color: #FFB547"></a-octahedron>
+    </a-entity>
+
+    <!-- TODO: เพิ่มหมวก หนวด หรือภาพของตนเอง โดยเลือก anchorIndex และขนาดเอง -->
+
+  </a-scene>
+
+  <!-- ⑤ แถบปุ่มฟิลเตอร์สี แก้หรือเพิ่มปุ่มได้ (ค่าใน data-f คือ CSS filter) -->
+  <div class="bar" id="bar">
+    <button data-f="none" class="on">ปกติ</button>
+    <button data-f="sepia(.35) saturate(1.4) brightness(1.05)">อบอุ่น</button>
+    <button data-f="saturate(.6) hue-rotate(190deg) brightness(1.05)">เย็น</button>
+    <button data-f="grayscale(1) contrast(1.2)">ขาวดำ</button>
+    <button id="toggle">ซ่อนสติกเกอร์</button>
+  </div>
+
+  <script>
+    // เปลี่ยนฟิลเตอร์สีของภาพกล้องตามปุ่มที่กด
+    const bar = document.getElementById('bar');
+    bar.querySelectorAll('button[data-f]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.documentElement.style.setProperty('--color-filter', btn.dataset.f);
+        bar.querySelectorAll('button[data-f]').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+      });
+    });
+    // ซ่อน/แสดงสติกเกอร์ทั้งหมด เพื่อเทียบ "Color filter" กับ "AR face filter"
+    let shown = true;
+    const demo = new URLSearchParams(location.search).has('demo');
+    const gem = document.getElementById('demo-gem');
+    gem.setAttribute('visible', demo);
+    document.getElementById('toggle').addEventListener('click', e => {
+      shown = !shown;
+      document.querySelectorAll('.face-accessory').forEach(el => {
+        el.setAttribute('visible', shown && (el !== gem || demo));
+      });
+      e.target.textContent = shown ? 'ซ่อนสติกเกอร์' : 'แสดงสติกเกอร์';
+    });
+  </script>
+</body>
+</html>

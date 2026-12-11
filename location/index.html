@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AR ตามพิกัด · 0214381 Lab02</title>
+  <!-- ห้ามแก้ 2 บรรทัดนี้: A-Frame 1.6.0 และ AR.js 3.4.8 (ชุดเดียวกับ Lab 1) -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.8/aframe/build/aframe-ar.js"></script>
+  <script>
+    // ให้วัตถุหันหน้าเข้าหาผู้ใช้เสมอ (อ่านป้ายได้จากทุกทิศ)
+    AFRAME.registerComponent('face-me', {
+      tick: function () {
+        const cam = this.el.sceneEl.camera;
+        if (!cam) return;
+        const me = new THREE.Vector3(), target = new THREE.Vector3();
+        this.el.object3D.getWorldPosition(me); cam.getWorldPosition(target);
+        target.y = me.y;                       // หมุนเฉพาะแนวนอน ป้ายไม่เอียงขึ้นลง
+        this.el.object3D.lookAt(target);
+      }
+    });
+  </script>
+  <style>
+    #hud { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
+           background: rgba(42,27,92,.82); color: #fff; border-radius: 12px;
+           padding: 10px 12px; font: 14px/1.5 system-ui, sans-serif; }
+    #hud b { color: #C9B8F0; }
+    #hud p { margin: 0 0 8px; }
+    #hud button { min-height: 36px; margin: 0 4px 4px 0; }
+  </style>
+</head>
+<body style="margin: 0; overflow: hidden;">
+  <div id="hud">
+    <p id="distance-status" role="status">กำลังรอตำแหน่ง… อนุญาตกล้องและตำแหน่ง</p>
+    <p id="points" hidden></p>
+    <button id="collect" type="button" disabled>เก็บกล่องที่จุด A</button>
+    <button id="simulate-move" type="button" hidden>จำลองเดินออกไปไกล</button>
+  </div>
+
+  <a-scene vr-mode-ui="enabled: false"
+           arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false"
+           renderer="antialias: true; alpha: true">
+
+    <!-- กล้องที่รู้ตำแหน่ง GPS ของผู้ใช้ · gpsMinDistance = ขยับเกินกี่เมตรจึงอัปเดตตำแหน่ง -->
+    <a-camera gps-new-camera="gpsMinDistance: 5"></a-camera>
+
+    <!-- หน่วยของขนาดในโหมดนี้คือ "เมตรจริง" วัตถุที่อยู่ห่าง 30 เมตรจึงต้องใหญ่หลายเมตรถึงจะเห็นชัด
+         จุด A ใช้พิกัดตัวอย่างในมหาวิทยาลัย เปลี่ยนเป็นสถานที่สาธารณะที่ผู้สอนกำหนดก่อนภาคสนาม -->
+
+    <!-- ① แก้ได้: จุด A · ใส่ latitude และ longitude ของสถานที่จริงที่วัดมา และเปลี่ยน data-name -->
+    <a-entity data-name="POINT A" gps-new-entity-place="latitude: 7.808323; longitude: 99.941298">
+      <a-box id="point-a-box" color="#5A3EBD" scale="2 2 2" position="0 1.5 0"
+             animation="property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear"></a-box>
+      <a-text face-me value="POINT A" align="center" color="#FFFFFF" width="40" position="0 6 0"></a-text>
+    </a-entity>
+
+    <!-- TODO ขั้นที่ 2: เพิ่มจุด B ด้วยตนเอง แล้วขั้นที่ 3 เพิ่มจุด C -->
+
+  </a-scene>
+
+  <script>
+    const SIM = new URLSearchParams(location.search).has('sim');
+    const scene = document.querySelector('a-scene');
+    const camera = document.querySelector('[gps-new-camera]');
+    const places = [...document.querySelectorAll('[gps-new-entity-place]')];
+    const box = document.querySelector('#point-a-box');
+    const collect = document.querySelector('#collect');
+    const simulateMove = document.querySelector('#simulate-move');
+    const status = document.querySelector('#distance-status');
+    const points = document.querySelector('#points');
+    const radius = 45;
+    let collected = false;
+    let simulatedFar = false;
+    let accuracy;
+
+    function render() {
+      const meters = places[0].components['gps-new-entity-place']?.distance;
+      if (!Number.isFinite(meters)) return;
+      const nearby = meters <= radius;
+      const mode = SIM ? 'จำลอง' : `GPS จริง${Number.isFinite(accuracy) ? ' ± ' + Math.round(accuracy) + ' ม.' : ''}`;
+      const hint = nearby ? 'เข้าระยะแล้ว' : 'เข้าใกล้จุด A เพื่อเก็บ';
+      status.textContent = `${mode} · จุด A ห่าง ${Math.round(meters)} ม. · ${hint}`;
+      points.textContent = places.slice(1).map(place => {
+        const distance = place.components['gps-new-entity-place']?.distance;
+        return `${place.dataset.name}: ${Number.isFinite(distance) ? Math.round(distance) + ' ม.' : 'กำลังรอ'}`;
+      }).join(' · ');
+      points.hidden = places.length < 2;
+      collect.disabled = collected || !nearby;
+    }
+
+    function setSimulatedPosition() {
+      const point = places[0].getAttribute('gps-new-entity-place');
+      camera.setAttribute('gps-new-camera', {
+        simulateLatitude: point.latitude - (simulatedFar ? 0.0009 : 0.0003),
+        simulateLongitude: point.longitude + 0.000001
+      });
+    }
+
+    camera.addEventListener('gps-camera-update-position', () => queueMicrotask(render));
+    if (SIM) {
+      status.textContent = 'กำลังเตรียมตำแหน่งจำลอง…';
+      simulateMove.hidden = false;
+      // รอให้กล้อง GPS และจุดทั้งหมดเริ่มทำงานก่อนส่งตำแหน่งจำลอง
+      if (scene.hasLoaded) setSimulatedPosition();
+      else scene.addEventListener('loaded', setSimulatedPosition, { once: true });
+      simulateMove.addEventListener('click', () => {
+        simulatedFar = !simulatedFar;
+        collected = false;
+        collect.textContent = 'เก็บกล่องที่จุด A';
+        box.setAttribute('visible', true);
+        simulateMove.textContent = simulatedFar ? 'จำลองเดินเข้าใกล้' : 'จำลองเดินออกไปไกล';
+        setSimulatedPosition();
+      });
+    } else if (navigator.geolocation) {
+      // ใช้ค่าความแม่นยำในแถบสถานะเท่านั้น
+      const watch = navigator.geolocation.watchPosition(
+        ({ coords }) => { accuracy = coords.accuracy; render(); },
+        () => {
+          if (!Number.isFinite(places[0].components['gps-new-entity-place']?.distance)) {
+            status.textContent = 'ยังไม่ได้ตำแหน่ง · ตรวจสิทธิ์ แล้วลองในที่โล่งหรือใช้ ?sim';
+          }
+        },
+        { enableHighAccuracy: true }
+      );
+      window.addEventListener('pagehide', () => navigator.geolocation.clearWatch(watch), { once: true });
+    }
+
+    collect.addEventListener('click', () => {
+      collected = true;
+      box.setAttribute('visible', false);
+      collect.textContent = 'เก็บกล่องแล้ว ✓';
+      render();
+    });
+  </script>
+</body>
+</html>
